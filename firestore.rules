@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(d) { return signedIn() && d.ownerId == request.auth.uid; }
+    function validGame(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 50
+        && d.genre in ['RPG', '액션', 'FPS', '전략', '퍼즐', '스포츠', '시뮬레이션', '기타']
+        && d.platforms is list && d.platforms.size() > 0
+        && d.platforms.hasOnly(['PC', 'PlayStation', 'Xbox', 'Switch', 'Mobile'])
+        && d.releaseYear is int && d.releaseYear >= 1970 && d.releaseYear <= 2027
+        && d.hidden is bool;
+    }
+    function validReview(d) {
+      return d.rating is int && d.rating >= 1 && d.rating <= 5
+        && d.comment is string && d.comment.size() > 0 && d.comment.size() <= 100;
+    }
+
+    // 게임: 누구나 조회, 로그인 사용자 등록, 등록자만 수정, 삭제 금지(숨김 처리)
+    match /games/{gameId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && validGame(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/gameTitles/$(request.resource.data.titleKey));
+      allow update: if isOwner(resource.data)
+        && validGame(request.resource.data)
+        && request.resource.data.diff(resource.data).unchangedKeys()
+             .hasAll(['ownerId', 'title', 'titleKey', 'createdAt']);
+      allow delete: if false;
+    }
+
+    // 제목 색인: 이미 있으면 create가 update로 취급되어 거절 → 제목 중복 등록 차단
+    match /gameTitles/{titleKey} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/games/$(request.resource.data.gameId))
+             .data.titleKey == titleKey;
+      allow update, delete: if false;
+    }
+
+    // 리뷰: 문서 ID = {gameId}_{uid} → 게임당 사용자 1개
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && reviewId == request.resource.data.gameId + '_' + request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && validReview(request.resource.data)
+        && exists(/databases/$(database)/documents/games/$(request.resource.data.gameId));
+      allow update: if isOwner(resource.data)
+        && validReview(request.resource.data)
+        && request.resource.data.diff(resource.data).unchangedKeys().hasAll(['ownerId', 'gameId']);
+      allow delete: if isOwner(resource.data);
+    }
+  }
+}
