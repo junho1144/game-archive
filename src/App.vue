@@ -10,6 +10,7 @@ async function onLogout() {
 </script>
 
 <template>
+<img src="./assets/cat.gif" class="bg-cat" alt="" />
   <header class="topbar">
     <RouterLink to="/" class="brand">🎮 게임 아카이브</RouterLink>
     <nav v-if="authState.ready">

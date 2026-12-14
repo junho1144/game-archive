@@ -31,3 +31,13 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; }
 .actions { display: flex; gap: 8px; }
 .reviews { padding-left: 0; list-style: none; }
 .reviews li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+
+.bg-cat {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 160px;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 0;
+}
